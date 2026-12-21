@@ -34,14 +34,15 @@
 #include <tf2_ros/message_filter.h>
 #endif
 
-// The following replaces <rviz/frame_manager.h>
+#include "grid_map_rviz_plugin/modified/frame_manager.h"
+
+// Keep RViz includes below the GridMap adapter. display_context.h includes
+// RViz's frame_manager.h, which uses the same RVIZ_FRAME_MANAGER_H guard.
 #include <rviz/display.h>
 #include <rviz/display_context.h>
 #include <rviz/properties/int_property.h>
 #include <rviz/properties/ros_topic_property.h>
 #include <rviz/rviz_export.h>
-
-#include "grid_map_rviz_plugin/modified/frame_manager.h"
 
 namespace rviz
 {
