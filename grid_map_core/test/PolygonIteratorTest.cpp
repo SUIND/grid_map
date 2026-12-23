@@ -9,6 +9,8 @@
 #include "grid_map_core/GridMap.hpp"
 #include "grid_map_core/GridMapMath.hpp"
 #include "grid_map_core/Polygon.hpp"
+#include "grid_map_core/iterators/CircleIterator.hpp"
+#include "grid_map_core/iterators/EllipseIterator.hpp"
 #include "grid_map_core/iterators/GridMapIterator.hpp"
 #include "grid_map_core/iterators/PolygonIterator.hpp"
 
@@ -344,4 +346,59 @@ TEST(PolygonIterator, MatchesBruteForceForPolygonsStraddlingMapEdges)
   EXPECT_EQ(0u, emptyIterators) << "of " << comparisons << " polygons overlapping the map";
   EXPECT_EQ(0u, wrongCellSets) << "of " << comparisons << " polygons overlapping the map";
   EXPECT_EQ(0u, indicesOutsideBuffer);
+}
+
+/*
+ * Maps that follow a vehicle have positions on a grid, so a map edge is often at exactly 0.0. The
+ * random map positions in the sweep above never produce this case. The smallest step away from 0.0 is
+ * a denormal number, so bounding a position to such an edge must not depend on the size of the
+ * position itself: that loop did not end, or gave an empty iterator if denormals are flushed to zero.
+ */
+TEST(IteratorsAtMapEdge, VisitAllCellsIfMapEdgeIsAtZero)
+{
+  const Length length(30.0, 30.0);
+  const double resolution = 0.5;
+
+  for (const double x : {-15.5, -15.0, -14.5, 14.5, 15.0, 15.5})
+  {
+    for (const double y : {-15.0, 15.0, 83.0})
+    {
+      for (const bool moved : {false, true})
+      {
+        GridMap map({"layer"});
+        map.setGeometry(length, resolution, moved ? Position(x - 4.0, y + 3.0) : Position(x, y));
+        if (moved) map.move(Position(x, y));
+        ASSERT_TRUE(map.getPosition().isApprox(Position(x, y)));
+
+        // All shapes are centered on the map and overhang all map edges.
+        Polygon polygon;
+        polygon.addVertex(Position(x + 16.0, y));
+        polygon.addVertex(Position(x, y - 16.0));
+        polygon.addVertex(Position(x - 16.0, y));
+        polygon.addVertex(Position(x, y + 16.0));
+        const std::vector<std::pair<int, int>> expected = cellsInsidePolygon(map, polygon);
+        ASSERT_FALSE(expected.empty());
+        EXPECT_EQ(expected, cellsVisitedByIterator(map, polygon)) << "x: " << x << " y: " << y << " moved: " << moved;
+
+        const double radius = 16.0;
+        size_t expectedInCircle = 0;
+        for (GridMapIterator iterator(map); !iterator.isPastEnd(); ++iterator)
+        {
+          Position position;
+          map.getPosition(*iterator, position);
+          if ((position - Position(x, y)).norm() <= radius) ++expectedInCircle;
+        }
+        size_t visitedByCircle = 0;
+        for (CircleIterator iterator(map, Position(x, y), radius); !iterator.isPastEnd(); ++iterator) ++visitedByCircle;
+        size_t visitedByEllipse = 0;
+        for (EllipseIterator iterator(map, Position(x, y), Length(2.0 * radius, 2.0 * radius)); !iterator.isPastEnd();
+             ++iterator)
+        {
+          ++visitedByEllipse;
+        }
+        EXPECT_EQ(expectedInCircle, visitedByCircle) << "x: " << x << " y: " << y << " moved: " << moved;
+        EXPECT_EQ(expectedInCircle, visitedByEllipse) << "x: " << x << " y: " << y << " moved: " << moved;
+      }
+    }
+  }
 }

@@ -125,6 +125,7 @@ if(CATKIN_ENABLE_TESTING)
     test/EllipseIteratorTest.cpp
     test/SubmapIteratorTest.cpp
     test/PolygonIteratorTest.cpp
+    test/MapEdgeTest.cpp
     test/PolygonTest.cpp
     test/EigenPluginsTest.cpp
     test/SpiralIteratorTest.cpp

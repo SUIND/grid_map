@@ -8,6 +8,9 @@
 
 #include "grid_map_core/GridMapMath.hpp"
 
+// max
+#include <algorithm>
+
 // fabs
 #include <cmath>
 
@@ -285,12 +288,15 @@ void boundPositionToRange(Position& position, const Length& mapLength, const Pos
     // Bounding to an edge is not enough on its own: the lower edge is not part of the map, and
     // rounding in the expression above can leave the position marginally outside either edge. A
     // position outside the map converts to an index outside the buffer, so step towards the center
-    // of the map until the position is inside. This takes a few units in the last place at most.
-    while (!checkIfPositionWithinMapAxis(position(i), mapLength(i), mapPosition(i)))
+    // of the map until the position is inside. The step size follows the map, not the position: at
+    // an edge at 0.0, the next representable position is far too close to change the result of the
+    // check. The step doubles, so the loop always ends after a few iterations.
+    const double direction = position(i) > mapPosition(i) ? -1.0 : 1.0;
+    double step = std::numeric_limits<double>::epsilon() * std::max(std::fabs(mapPosition(i)), mapLength(i));
+    while (!checkIfPositionWithinMapAxis(position(i), mapLength(i), mapPosition(i)) && step < mapLength(i))
     {
-      const double steppedPosition = std::nextafter(position(i), mapPosition(i));
-      if (steppedPosition == position(i)) break;  // Degenerate map, there is no position inside it.
-      position(i) = steppedPosition;
+      position(i) += direction * step;
+      step *= 2.0;
     }
   }
 }
